@@ -1,3 +1,8 @@
+## Check below for how to use the system
+
+-
+-
+
 # Banking System Package
 
 A modular Python banking system for managing clients, accounts, and transactions with persistent JSON storage.  
@@ -47,7 +52,7 @@ banking_system/
 Clone the repository:
 
 ```bash
-git clone <your-repo-url>
+git clone <https://github.com/titan99-xd/assignment_oop>
 cd banking_system
 
 
@@ -88,38 +93,48 @@ bank.disconnect()
 
 All exceptions inherit from BankingException.
 
-NotConnectedException: Raised if system not connected.
+->NotConnectedException: Raised if system not connected.
 
-AlreadyLoggedInException: Raised if trying to login/register while logged in.
+->AlreadyLoggedInException: Raised if trying to login/register while logged in.
 
-NotLoggedInException: Raised if client not logged in.
+->NotLoggedInException: Raised if client not logged in.
 
-InvalidCredentialsException: Wrong username/password.
+->InvalidCredentialsException: Wrong username/password.
 
-UserAlreadyExistsException: Registering existing user.
+->UserAlreadyExistsException: Registering existing user.
 
-InsufficientFundsException: Withdraw/transfer exceeds balance.
+->InsufficientFundsException: Withdraw/transfer exceeds balance.
 
-AccountNotFoundException: Account ID does not exist.
+->AccountNotFoundException: Account ID does not exist.
 
-InvalidAmountException: Amount ≤ 0.
+->InvalidAmountException: Amount ≤ 0.
 
-Classes Overview
+<Classes Overview-->
 
-Account:
+# Account:
+
 Represents a bank account with account_id, account_type, and balance.
 
 Methods: deposit(), withdraw(), to_dict(), from_dict()
 
-Client:
+# Client:
+
 ->Represents a client with username, hashed password, and multiple accounts.
 
 Methods: check_password(), add_account(), get_account(), to_dict(), from_dict()
 
-BankingSystem:
+# BankingSystem:
+
 ->Singleton controller for managing clients and accounts.
 
 ->Handles connection, client operations, account operations, and transactions.
 
-Exceptions:
+# Exceptions:
+
 ->Custom exceptions for error handling in banking operations.
+
+# Product Ownership
+
+This product is the intellectual property of **Abhinav Gautam**.
+
+All rights reserved.
