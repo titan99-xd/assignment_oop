@@ -1,234 +1,188 @@
-"""Main file for managing clients and their accounts"""
-
 import json
 import os
+from typing import Optional
 from .client import Client
 from .account import Account
-
-from .exceptions import *
+from banking.client import Client
+from banking.account import Account
+from banking.exceptions import (
+    AlreadyLoggedInException,
+    NotLoggedInException,
+    InvalidCredentialsException,
+    UserAlreadyExistsException,
+    AccountNotFoundException,
+    InvalidAmountException,
+    InsufficientFundsException,
+    NotConnectedException,
+)
 
 
 class BankingSystem:
-    """Main controller class for the banking system."""
+    """
+    Main controller class for the banking system.
 
-    # Class variable to store the single instance (Singleton Pattern)
+    Manages clients, accounts, and money transactions.
+    Ensures singleton pattern with only one instance.
+    """
+
     __instance = None
-
-    """
-    Singleton Pattern implementation.
-
-    This ensures only ONE Bank instance ever exists.
-    If instance exists, return it. Otherwise, create new one.
-    """
 
     def __new__(cls):
         if cls.__instance is None:
-            cls.__instance = super(BankingSystem, cls).__new__(cls)
+            cls.__instance = super().__new__(cls)
         return cls.__instance
 
     def __init__(self):
-        self.__connected = False
-        self.__logged_in_client = None
-        self.__clients = {}
-        self.__data_file = "bank_data.json"
-
-    @property
-    def is_connected(self):
-        return self.__connected
-
-    @property
-    def current_client(self):
-        return self.__logged_in_client
+        self.is_connected: bool = False
+        self.logged_in_client: Optional[Client] = None
+        self.clients: dict[str, Client] = {}
+        self.data_file: str = "bank_data.json"
 
     """--- PRIVATE HELPERS ---"""
 
-    def __check_connection(self):
-        if not self.__connected:
+    def _check_connection(self) -> None:
+        if not self.is_connected:
             raise NotConnectedException("Connect first.")
 
-    def __check_login(self):
-        self.__check_connection()
-        if not self.__logged_in_client:
+    def _check_login(self) -> None:
+        self._check_connection()
+        if self.logged_in_client is None:
             raise NotLoggedInException("Login first.")
 
-    def __save_data(self):
+    def _save_data(self) -> None:
         """Save client data to JSON file."""
-        data = {
-            username: client.to_dict()
-            for username, client in self.__clients.items()
-        }
-        with open(self.__data_file, "w") as f:
+        data = {username: client.to_dict()
+                for username, client in self.clients.items()}
+        with open(self.data_file, "w") as f:
             json.dump(data, f, indent=4)
 
-    """--- OPERATIONS ---"""
-    # Connect and Disconnect
+    def _load_data(self) -> None:
+        """Load client data from JSON file if exists."""
+        if os.path.exists(self.data_file):
+            with open(self.data_file, "r") as f:
+                data = json.load(f)
+                for client_data in data.get("clients", []):
+                    client = Client.from_dict(client_data)
+                    self.clients[client.username] = client
 
-    def connect(self):
-        if self.__connected:
+    """--- CONNECTION OPERATIONS ---"""
+
+    def connect(self) -> None:
+        """Connect to the banking system and load data."""
+        if self.is_connected:
             print("Already connected.")
             return
 
-        print("Connecting to banking system...")
-
-        if os.path.exists(self.__data_file):
-            with open(self.__data_file, 'r') as f:
-                data = json.load(f)
-                self.__clients = {
-                    username: Client.from_dict(info)
-                    for username, info in data.items()
-                }
-        else:
-            # Seed with one default client
-            admin = Client("Miraj", "miraj123")
-            self.__clients["admin"] = admin
-            self.__save_data()
-
-        self.__connected = True
+        self.is_connected = True
+        self._load_data()
         print("Connected successfully!")
 
-    def disconnect(self):
-        # Save all data and disconnect.
-        self.__check_connection()
-        self.__save_data()
-        self.__connected = False
-        self.__logged_in_client = None
+    def disconnect(self) -> None:
+        """Disconnect and save all data."""
+        self._check_connection()
+        self._save_data()
+        self.is_connected = False
+        self.logged_in_client = None
         print("Disconnected successfully!")
 
     """--- CLIENT OPERATIONS ---"""
 
-    # Register a new user (only allowed when logged out).
-    def register(self, username, password):
-        self.__check_connection()
-        if self.__logged_in_client:
+    def register(self, username: str, password: str) -> None:
+        """Register a new client."""
+        self._check_connection()
+        if self.logged_in_client is not None:
             raise AlreadyLoggedInException(
                 "Logout first to register a new user.")
-        if username in self.__clients:
+        if username in self.clients:
             raise UserAlreadyExistsException("User already exists.")
 
-        new_client = Client(username, password)
-        self.__clients[username] = new_client
-        self.__save_data()
+        self.clients[username] = Client(username, password)
+        self._save_data()
         print(f"User '{username}' registered successfully!")
 
-    # Login for the user in the system
-    def login(self, username, password):
-        self.__check_connection()
-        if self.__logged_in_client:
+    def login(self, username: str, password: str) -> None:
+        """Login a client."""
+        self._check_connection()
+        if self.logged_in_client is not None:
             raise AlreadyLoggedInException("Already logged in.")
-        if username not in self.__clients or self.__clients[username].password != password:
+        if username not in self.clients:
             raise InvalidCredentialsException("Invalid username or password.")
-        self.__logged_in_client = self.__clients[username]
+        client = self.clients[username]
+        if not client.check_password(password):
+            raise InvalidCredentialsException("Invalid username or password.")
+
+        self.logged_in_client = client
         print(f"User '{username}' logged in successfully!")
 
-    # Logout for the user
-    def logout(self):
-        self.__check_connection()
-        if not self.__logged_in_client:
+    def logout(self) -> None:
+        """Logout the current client."""
+        self._check_connection()
+        if self.logged_in_client is None:
             raise NotLoggedInException("Not logged in.")
-        print(f"User '{self.__logged_in_client.username}' logged out.")
-        self.__logged_in_client = None
+        print(f"User '{self.logged_in_client.username}' logged out.")
+        self.logged_in_client = None
 
     """--- ACCOUNT OPERATIONS ---"""
 
-    "CRUD OPERATIONS"
-    # Create Account for the client
+    def create_account(self, account_type: str = "checking", initial_balance: float = 0.0) -> None:
+        """Create a new account for the logged-in client."""
+        self._check_login()
+        assert self.logged_in_client is not None  # for Pylance
+        account = Account(account_type=account_type, balance=initial_balance)
+        self.logged_in_client.add_account(account)
+        self._save_data()
+        print(f"Created {account_type} account with ID {account.account_id}.")
 
-    def create_account(self, account_type="checking", initial_balance=0):
-        self.__check_login()
-        client = self.__logged_in_client
-        new_id = len(client.accounts) + 100
-        account = Account(new_id, account_type, initial_balance)
-        client.add_account(account)
-        self.__save_data()
-        print(f"New {account_type} account created with ID {new_id}.")
-
-    # Read all Data
-    def list_all_clients(self):
-        self.__check_connection()
-        print("\n--- CLIENTS AND ACCOUNTS ---")
-        for client in self.__clients.values():
-            print(client)
-            for acc in client.accounts:
-                print("  ", acc)
-        print("--------------------------\n")
-
-    # Update the account details
-    def update_account(self, account_id, account_type=None, balance=None):
-        self.__check_login()
-        account = self.__logged_in_client.get_account(account_id)
-        if not account:
-            raise AccountNotFoundException("Account not found.")
-
-        if account_type:
-            account.account_type = account_type
-        if balance is not None:
-            if balance < 0:
-                raise InvalidAmountException("Balance cannot be negative.")
-            account._Account__balance = balance
-
-        self.__save_data()
-        print(f"Account {account_id} updated successfully!")
-
-    # Delete Account
-    def delete_account(self, account_id):
-        self.__check_login()
-        client = self.__logged_in_client
-        account = client.get_account(account_id)
-        if not account:
-            raise AccountNotFoundException("Account not found.")
-
-        client.accounts.remove(account)
-        self.__save_data()
-        print(f"Account {account_id} deleted successfully!")
-
-    """Money Transactions"""
-
-    # Deposit money in the account
-    def deposit(self, account_id, amount):
-        self.__check_login()
-        if amount <= 0:
-            raise InvalidAmountException("Deposit must be positive.")
-        account = self.__logged_in_client.get_account(account_id)
-        if not account:
+    def deposit(self, account_id: int, amount: float) -> None:
+        """Deposit money into an account."""
+        self._check_login()
+        assert self.logged_in_client is not None
+        account = self.logged_in_client.get_account(account_id)
+        if account is None:
             raise AccountNotFoundException("Account not found.")
         account.deposit(amount)
-        self.__save_data()
-        print(f"Deposited {amount}€ to account {account_id}.")
+        self._save_data()
+        print(f"Deposited {amount} to account {account_id}.")
 
-    # Withdraw Money from the account
-    def withdraw(self, account_id, amount):
-        self.__check_login()
-        if amount <= 0:
-            raise InvalidAmountException("Withdrawal must be positive.")
-        account = self.__logged_in_client.get_account(account_id)
-        if not account:
+    def withdraw(self, account_id: int, amount: float) -> None:
+        """Withdraw money from an account."""
+        self._check_login()
+        assert self.logged_in_client is not None
+        account = self.logged_in_client.get_account(account_id)
+        if account is None:
             raise AccountNotFoundException("Account not found.")
-        if amount > account.get_balance():
-            raise InsufficientFundsException("Insufficient balance.")
         account.withdraw(amount)
-        self.__save_data()
-        print(f"Withdrew {amount}€ from account {account_id}.")
+        self._save_data()
+        print(f"Withdrew {amount} from account {account_id}.")
 
-    # Transfer money between accounts
-    def transfer(self, from_id, to_id, amount):
-        self.__check_login()
-        if amount <= 0:
-            raise InvalidAmountException("Transfer must be positive.")
-        from_acc = self.__logged_in_client.get_account(from_id)
-        if not from_acc:
+    def transfer(self, from_id: int, to_id: int, amount: float) -> None:
+        """Transfer money between accounts of the logged-in client."""
+        self._check_login()
+        assert self.logged_in_client is not None
+        from_acc = self.logged_in_client.get_account(from_id)
+        if from_acc is None:
             raise AccountNotFoundException("Source account not found.")
-        if amount > from_acc.get_balance():
-            raise InsufficientFundsException("Insufficient funds.")
+        if amount > from_acc.balance:
+            raise InsufficientFundsException("Insufficient balance.")
 
         # Find recipient account (any client)
         to_acc = None
-        for client in self.__clients.values():
+        for client in self.clients.values():
             to_acc = client.get_account(to_id)
             if to_acc:
                 break
-        if not to_acc:
+        if to_acc is None:
             raise AccountNotFoundException("Target account not found.")
+
         from_acc.withdraw(amount)
         to_acc.deposit(amount)
-        self.__save_data()
-        print(f"Transferred {amount}€ from {from_id} to {to_id}.")
+        self._save_data()
+        print(f"Transferred {amount} from {from_id} to {to_id}.")
+
+    def list_all_clients(self) -> None:
+        """Print all clients and their accounts."""
+        self._check_connection()
+        for client in self.clients.values():
+            print(client)
+            for account in client.accounts:
+                print("  ", account)

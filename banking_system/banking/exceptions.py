@@ -1,34 +1,34 @@
 class BankingException(Exception):
-    pass
+    """Base exception for all banking-related errors."""
 
 
 class NotConnectedException(BankingException):
-    pass
+    """Raised when trying to perform an operation without connecting to the system."""
 
 
 class AlreadyLoggedInException(BankingException):
-    pass
+    """Raised when trying to log in while a client is already logged in."""
 
 
 class NotLoggedInException(BankingException):
-    pass
+    """Raised when trying to perform actions that require login without being logged in."""
 
 
 class InvalidCredentialsException(BankingException):
-    pass
+    """Raised when username or password provided is incorrect."""
 
 
 class UserAlreadyExistsException(BankingException):
-    pass
+    """Raised when attempting to register a username that already exists."""
 
 
 class InsufficientFundsException(BankingException):
-    pass
+    """Raised when attempting to withdraw or transfer more funds than available in the account."""
 
 
 class AccountNotFoundException(BankingException):
-    pass
+    """Raised when the specified account ID does not exist."""
 
 
 class InvalidAmountException(BankingException):
-    pass
+    """Raised when a monetary amount is negative, zero, or otherwise invalid."""

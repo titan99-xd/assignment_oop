@@ -1,57 +1,88 @@
-"""Class represents a bank client
-    They have username password for login, personal information and multiple accounts
-"""
-
-from .account import Account
+from typing import List, Optional
+from banking.account import Account
 
 
 class Client:
-    # Initialize a new client
-    def __init__(self, username, password):
-        self.__username = username
-        self.__password = password
-        self.__accounts = []
+    """
+    Represents a bank client.
 
-    # Encapsulated Properties
+    Attributes:
+        username (str): Unique username for the client.
+        accounts (List[Account]): List of accounts owned by the client.
+    """
+
+    def __init__(self, username: str, password: str):
+        """
+        Initialize a new client.
+
+        :param username: Client's username
+        :param password: Client's password (plain text)
+        """
+        self.__username: str = username
+        self.__password: str = password
+        self.__accounts: List[Account] = []
+
     @property
-    def username(self):
+    def username(self) -> str:
         return self.__username
 
     @property
-    def password(self):
-        return self.__password
-
-    @property
-    def accounts(self):
+    def accounts(self) -> List[Account]:
         return self.__accounts
 
-    # Account Management
-    def add_account(self, account):
-        """Add a new account to the client."""
+    def check_password(self, password: str) -> bool:
+        """
+        Check if the provided password matches the client's password.
+
+        :param password: Password to verify
+        :return: True if correct, False otherwise
+        """
+        return self.__password == password
+
+    def add_account(self, account: Account) -> None:
+        """
+        Add a new account to the client.
+
+        :param account: Account object to add
+        """
         self.__accounts.append(account)
 
-    def get_account(self, account_id):
-        """Find account by ID."""
+    def get_account(self, account_id: int) -> Optional[Account]:
+        """
+        Retrieve an account by ID.
+
+        :param account_id: ID of the account
+        :return: Account object if found, else None
+        """
         for acc in self.__accounts:
-            if acc.to_dict()['account_id'] == account_id:
+            if acc.account_id == account_id:
                 return acc
         return None
 
-    # Return client data as a dictionary for saving to file
-    def to_dict(self):
+    def to_dict(self) -> dict:
+        """
+        Serialize the client to a dictionary.
+
+        :return: Dictionary representation of the client
+        """
         return {
-            'username': self.__username,
-            'password': self.__password,
-            'accounts': [acc.to_dict() for acc in self.__accounts]
+            "username": self.__username,
+            "password": self.__password,
+            "accounts": [acc.to_dict() for acc in self.__accounts]
         }
 
     @staticmethod
-    def from_dict(data):
-        client = Client(data['username'], data['password'])
-        for acc_data in data['accounts']:
+    def from_dict(data: dict) -> "Client":
+        """
+        Create a Client object from a dictionary.
+
+        :param data: Dictionary containing client data
+        :return: Client instance
+        """
+        client = Client(data["username"], data["password"])
+        for acc_data in data.get("accounts", []):
             client.add_account(Account.from_dict(acc_data))
         return client
 
-    # String representation of account with format
-    def __str__(self):
+    def __str__(self) -> str:
         return f"Client({self.__username}, Accounts: {len(self.__accounts)})"
